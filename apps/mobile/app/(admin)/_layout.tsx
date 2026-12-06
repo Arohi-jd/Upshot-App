@@ -18,6 +18,7 @@ export default function AdminLayout() {
 
   return (
     <Tabs
+      backBehavior="history"
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: '#0E0E0E',
