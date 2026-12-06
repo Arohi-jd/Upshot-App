@@ -65,6 +65,8 @@ export default function PeopleLayout() {
       <Tabs.Screen name="campus-cartel" options={{ href: null }} />
       <Tabs.Screen name="my-tasks" options={{ href: null }} />
       <Tabs.Screen name="task/[id]" options={{ href: null }} />
+      <Tabs.Screen name="rewards" options={{ href: null }} />
+      <Tabs.Screen name="notifications" options={{ href: null }} />
     </Tabs>
   );
 }
