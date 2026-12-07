@@ -44,6 +44,33 @@ export class EventsService {
     };
   }
 
+  /**
+   * Upcoming events an admin has starred — the home "Special Events" rail.
+   */
+  async getFeaturedEvents(limit: number = 8): Promise<ApiResponse<Event[]>> {
+    const today = new Date().toISOString().split('T')[0];
+    const { data, error } = await this.supabase
+      .from('events')
+      .select('*, company:companies(*), vertical:verticals(id, name, slug, color)')
+      .eq('status', 'approved')
+      .eq('is_featured', true)
+      .gte('event_date', today)
+      .order('event_date', { ascending: true })
+      .limit(limit);
+    if (error) return { data: null, error: { code: 'FETCH_FAILED', message: error.message } };
+    return { data: (data ?? []) as unknown as Event[], error: null };
+  }
+
+  /** Admin: star/unstar an event for the home Special Events rail. */
+  async toggleFeatured(eventId: string, isFeatured: boolean): Promise<ApiResponse<null>> {
+    const { error } = await this.supabase
+      .from('events')
+      .update({ is_featured: isFeatured })
+      .eq('id', eventId);
+    if (error) return { data: null, error: { code: 'UPDATE_FAILED', message: error.message } };
+    return { data: null, error: null };
+  }
+
   async getEventById(id: string): Promise<ApiResponse<Event>> {
     const { data, error } = await this.supabase
       .from('events')
@@ -125,6 +152,26 @@ export class EventsService {
       .single();
     if (error) return { data: null, error: { code: 'CREATE_FAILED', message: error.message } };
     return { data: data as unknown as Event, error: null };
+  }
+
+  /** Admin: edit an existing event's fields. */
+  async updateEvent(id: string, payload: Partial<CreateEventPayload>): Promise<ApiResponse<Event>> {
+    const row: Record<string, unknown> = {};
+    const keys: (keyof CreateEventPayload)[] = [
+      'title', 'description', 'event_date', 'event_time', 'location', 'location_url',
+      'category', 'banner_url', 'max_attendees', 'requirements', 'coin_reward',
+    ];
+    for (const k of keys) if (payload[k] !== undefined) row[k] = payload[k];
+    const { data, error } = await this.supabase.from('events').update(row).eq('id', id).select().single();
+    if (error) return { data: null, error: { code: 'UPDATE_FAILED', message: error.message } };
+    return { data: data as unknown as Event, error: null };
+  }
+
+  /** Admin: permanently delete an event. */
+  async deleteEvent(id: string): Promise<ApiResponse<null>> {
+    const { error } = await this.supabase.from('events').delete().eq('id', id);
+    if (error) return { data: null, error: { code: 'DELETE_FAILED', message: error.message } };
+    return { data: null, error: null };
   }
 
   async updateEventStatus(
