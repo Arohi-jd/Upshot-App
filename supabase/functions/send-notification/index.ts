@@ -5,16 +5,19 @@
 // shape. It looks up the recipient's email + push tokens with the service role,
 // sends a branded email over Gmail SMTP, and pushes to every registered device.
 //
-// Secrets (set with `supabase secrets set …`, see deploy notes):
+// Imports use `npm:` specifiers — the current Supabase edge runtime fails to
+// boot the older `deno.land/x/denomailer` and `esm.sh` builds (silent 503).
+//
+// Secrets (set with `supabase secrets set …`):
 //   SMTP_HOSTNAME   smtp.gmail.com
 //   SMTP_PORT       587
-//   SMTP_USERNAME   sales@upshotbrandmedia.com
+//   SMTP_USERNAME   tech@upshotbrandmedia.com
 //   SMTP_PASSWORD   <gmail app password>
 //   SMTP_FROM_NAME  Upshot Brand Media
 // SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are injected automatically.
 
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
-import { SMTPClient } from 'https://deno.land/x/denomailer@1.6.0/mod.ts';
+import { createClient } from 'npm:@supabase/supabase-js@2';
+import nodemailer from 'npm:nodemailer@6.9.14';
 
 type NotificationRecord = {
   id?: string;
@@ -69,25 +72,19 @@ async function sendEmail(to: string, title: string, body: string): Promise<void>
     console.warn('SMTP not configured; skipping email to', to);
     return;
   }
-  const client = new SMTPClient({
-    connection: {
-      hostname: SMTP_HOSTNAME,
-      port: SMTP_PORT,
-      tls: SMTP_PORT === 465, // 587 negotiates STARTTLS; 465 is implicit TLS
-      auth: { username: SMTP_USERNAME, password: SMTP_PASSWORD },
-    },
+  const transport = nodemailer.createTransport({
+    host: SMTP_HOSTNAME,
+    port: SMTP_PORT,
+    secure: SMTP_PORT === 465, // 587 negotiates STARTTLS; 465 is implicit TLS
+    auth: { user: SMTP_USERNAME, pass: SMTP_PASSWORD },
   });
-  try {
-    await client.send({
-      from: `${SMTP_FROM_NAME} <${SMTP_USERNAME}>`,
-      to,
-      subject: title,
-      content: body, // plain-text fallback
-      html: emailHtml(title, body),
-    });
-  } finally {
-    await client.close().catch(() => {});
-  }
+  await transport.sendMail({
+    from: `${SMTP_FROM_NAME} <${SMTP_USERNAME}>`,
+    to,
+    subject: title,
+    text: body, // plain-text fallback
+    html: emailHtml(title, body),
+  });
 }
 
 async function sendPush(tokens: string[], title: string, body: string, data: Record<string, unknown>): Promise<void> {
